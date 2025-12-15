@@ -1,8 +1,8 @@
 // GitHub Action for deploying ECS Express services
 // Trigger deployment test
-const core = require('@actions/core');
-const { 
-  ECSClient, 
+const core = require("@actions/core");
+const {
+  ECSClient,
   DescribeServicesCommand,
   DescribeExpressGatewayServiceCommand,
   DescribeServiceDeploymentsCommand,
@@ -17,144 +17,174 @@ const {
  */
 async function run() {
   try {
-    core.info('Amazon ECS Deploy Express Service action started');
-    
+    core.info("Amazon ECS Deploy Express Service action started");
+
     // Read required inputs
-    const serviceName = core.getInput('service-name', { required: false });
-    const image = core.getInput('image', { required: false });
-    const executionRoleArn = core.getInput('execution-role-arn', { required: false });
-    const infrastructureRoleArn = core.getInput('infrastructure-role-arn', { required: false });
-    
+    const serviceName = core.getInput("service-name", { required: false });
+    const image = core.getInput("image", { required: false });
+    const executionRoleArn = core.getInput("execution-role-arn", {
+      required: false,
+    });
+    const infrastructureRoleArn = core.getInput("infrastructure-role-arn", {
+      required: false,
+    });
+
     // Validate required inputs are not empty
-    if (!serviceName || serviceName.trim() === '') {
-      throw new Error('Input required and not supplied: service-name');
+    if (!serviceName || serviceName.trim() === "") {
+      throw new Error("Input required and not supplied: service-name");
     }
-    
-    if (!image || image.trim() === '') {
-      throw new Error('Input required and not supplied: image');
+
+    if (!image || image.trim() === "") {
+      throw new Error("Input required and not supplied: image");
     }
-    
-    if (!executionRoleArn || executionRoleArn.trim() === '') {
-      throw new Error('Input required and not supplied: execution-role-arn');
+
+    if (!executionRoleArn || executionRoleArn.trim() === "") {
+      throw new Error("Input required and not supplied: execution-role-arn");
     }
-    
-    if (!infrastructureRoleArn || infrastructureRoleArn.trim() === '') {
-      throw new Error('Input required and not supplied: infrastructure-role-arn');
+
+    if (!infrastructureRoleArn || infrastructureRoleArn.trim() === "") {
+      throw new Error(
+        "Input required and not supplied: infrastructure-role-arn",
+      );
     }
-    
+
     core.info(`Container image: ${image}`);
     core.debug(`Execution role ARN: ${executionRoleArn}`);
     core.debug(`Infrastructure role ARN: ${infrastructureRoleArn}`);
-    
+
     // Create ECS client with custom user agent
     // Uses default credential provider chain from environment (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN)
     // Region is automatically detected from AWS_REGION or AWS_DEFAULT_REGION environment variables
     const ecs = new ECSClient({
-      customUserAgent: 'amazon-ecs-deploy-express-service-for-github-actions'
+      customUserAgent: "amazon-ecs-deploy-express-service-for-github-actions",
     });
-    
-    core.debug('ECS client created successfully');
-    
+
+    core.debug("ECS client created successfully");
+
     // Read optional inputs for service identification
-    const clusterName = core.getInput('cluster', { required: false }) || 'default';
-    
+    const clusterName =
+      core.getInput("cluster", { required: false }) || "default";
+
     // Read optional container configuration inputs
-    const containerPort = core.getInput('container-port', { required: false });
-    const environmentVariables = core.getInput('environment-variables', { required: false });
-    const secrets = core.getInput('secrets', { required: false });
-    const command = core.getInput('command', { required: false });
-    const logGroup = core.getInput('log-group', { required: false });
-    const logStreamPrefix = core.getInput('log-stream-prefix', { required: false });
-    const repositoryCredentials = core.getInput('repository-credentials', { required: false });
-    
+    const containerPort = core.getInput("container-port", { required: false });
+    const environmentVariables = core.getInput("environment-variables", {
+      required: false,
+    });
+    const secrets = core.getInput("secrets", { required: false });
+    const command = core.getInput("command", { required: false });
+    const logGroup = core.getInput("log-group", { required: false });
+    const logStreamPrefix = core.getInput("log-stream-prefix", {
+      required: false,
+    });
+    const repositoryCredentials = core.getInput("repository-credentials", {
+      required: false,
+    });
+
     // Read optional resource configuration inputs
-    const cpu = core.getInput('cpu', { required: false });
-    const memory = core.getInput('memory', { required: false });
-    const taskRoleArn = core.getInput('task-role-arn', { required: false });
-    
+    const cpu = core.getInput("cpu", { required: false });
+    const memory = core.getInput("memory", { required: false });
+    const taskRoleArn = core.getInput("task-role-arn", { required: false });
+
     // Read optional networking configuration inputs
-    const subnets = core.getInput('subnets', { required: false });
-    const securityGroups = core.getInput('security-groups', { required: false });
-    
+    const subnets = core.getInput("subnets", { required: false });
+    const securityGroups = core.getInput("security-groups", {
+      required: false,
+    });
+
     // Read optional service configuration inputs
-    const healthCheckPath = core.getInput('health-check-path', { required: false });
-    
+    const healthCheckPath = core.getInput("health-check-path", {
+      required: false,
+    });
+
     // Read optional scaling configuration inputs
-    const minTaskCount = core.getInput('min-task-count', { required: false });
-    const maxTaskCount = core.getInput('max-task-count', { required: false });
-    const autoScalingMetric = core.getInput('auto-scaling-metric', { required: false });
-    const autoScalingTargetValue = core.getInput('auto-scaling-target-value', { required: false });
-    
+    const minTaskCount = core.getInput("min-task-count", { required: false });
+    const maxTaskCount = core.getInput("max-task-count", { required: false });
+    const autoScalingMetric = core.getInput("auto-scaling-metric", {
+      required: false,
+    });
+    const autoScalingTargetValue = core.getInput("auto-scaling-target-value", {
+      required: false,
+    });
+
+    // Read optional tags configuration
+    const tags = core.getInput("tags", { required: false });
+
     // Get AWS region from ECS client config
     const region = await ecs.config.region();
     core.debug(`AWS Region: ${region}`);
-    
+
     // Parse account ID from execution-role-arn
     // Format: arn:aws:iam::ACCOUNT-ID:role/name
-    const arnParts = executionRoleArn.split(':');
+    const arnParts = executionRoleArn.split(":");
     if (arnParts.length < 5) {
       throw new Error(`Invalid execution-role-arn format: ${executionRoleArn}`);
     }
     const accountId = arnParts[4];
     core.debug(`AWS Account ID: ${accountId}`);
-    
+
     // Construct service ARN
     const serviceArn = `arn:aws:ecs:${region}:${accountId}:service/${clusterName}/${serviceName}`;
     core.info(`Constructed service ARN: ${serviceArn}`);
-    
+
     // Check if service exists using DescribeServices
     let serviceExists = false;
     try {
-      core.info('Checking if service exists...');
+      core.info("Checking if service exists...");
       const describeCommand = new DescribeServicesCommand({
         cluster: clusterName,
-        services: [serviceName]
+        services: [serviceName],
       });
-      
+
       const describeResponse = await ecs.send(describeCommand);
-      
+
       if (describeResponse.services && describeResponse.services.length > 0) {
         const service = describeResponse.services[0];
-        if (service.status !== 'INACTIVE') {
+        if (service.status !== "INACTIVE") {
           serviceExists = true;
           core.info(`Service exists with status: ${service.status}`);
         } else {
-          core.info('Service exists but is INACTIVE, will create new service');
+          core.info("Service exists but is INACTIVE, will create new service");
         }
       } else {
-        core.info('Service does not exist, will create new service');
+        core.info("Service does not exist, will create new service");
       }
     } catch (error) {
-      if (error.name === 'ServiceNotFoundException' || error.name === 'ClusterNotFoundException') {
-        core.info('Service or cluster not found, will create new service');
+      if (
+        error.name === "ServiceNotFoundException" ||
+        error.name === "ClusterNotFoundException"
+      ) {
+        core.info("Service or cluster not found, will create new service");
         serviceExists = false;
       } else {
         throw error;
       }
     }
-    
+
     // Log the decision
     if (serviceExists) {
-      core.info('Will UPDATE existing service');
+      core.info("Will UPDATE existing service");
     } else {
-      core.info('Will CREATE new service');
+      core.info("Will CREATE new service");
     }
-    
+
     // Build SDK command input object
     const serviceConfig = {
       executionRoleArn: executionRoleArn,
       infrastructureRoleArn: infrastructureRoleArn,
       primaryContainer: {
-        image: image
-      }
+        image: image,
+      },
     };
-    
+
     // Add optional container configuration
-    if (containerPort && containerPort.trim() !== '') {
-      serviceConfig.primaryContainer.containerPort = parseInt(containerPort, 10);
+    if (containerPort && containerPort.trim() !== "") {
+      serviceConfig.primaryContainer.containerPort = parseInt(
+        containerPort,
+        10,
+      );
     }
-    
-    if (environmentVariables && environmentVariables.trim() !== '') {
+
+    if (environmentVariables && environmentVariables.trim() !== "") {
       try {
         const envVars = JSON.parse(environmentVariables);
         serviceConfig.primaryContainer.environment = envVars;
@@ -162,8 +192,8 @@ async function run() {
         throw new Error(`Invalid environment-variables JSON: ${error.message}`);
       }
     }
-    
-    if (secrets && secrets.trim() !== '') {
+
+    if (secrets && secrets.trim() !== "") {
       try {
         const secretsArray = JSON.parse(secrets);
         serviceConfig.primaryContainer.secrets = secretsArray;
@@ -171,8 +201,8 @@ async function run() {
         throw new Error(`Invalid secrets JSON: ${error.message}`);
       }
     }
-    
-    if (command && command.trim() !== '') {
+
+    if (command && command.trim() !== "") {
       try {
         const commandArray = JSON.parse(command);
         serviceConfig.primaryContainer.command = commandArray;
@@ -180,145 +210,197 @@ async function run() {
         throw new Error(`Invalid command JSON: ${error.message}`);
       }
     }
-    
+
     // Add optional logging configuration
-    if (logGroup && logGroup.trim() !== '' || logStreamPrefix && logStreamPrefix.trim() !== '') {
+    if (
+      (logGroup && logGroup.trim() !== "") ||
+      (logStreamPrefix && logStreamPrefix.trim() !== "")
+    ) {
       serviceConfig.primaryContainer.awsLogsConfiguration = {};
-      
-      if (logGroup && logGroup.trim() !== '') {
+
+      if (logGroup && logGroup.trim() !== "") {
         serviceConfig.primaryContainer.awsLogsConfiguration.logGroup = logGroup;
       }
-      
-      if (logStreamPrefix && logStreamPrefix.trim() !== '') {
-        serviceConfig.primaryContainer.awsLogsConfiguration.logStreamPrefix = logStreamPrefix;
+
+      if (logStreamPrefix && logStreamPrefix.trim() !== "") {
+        serviceConfig.primaryContainer.awsLogsConfiguration.logStreamPrefix =
+          logStreamPrefix;
       }
     }
-    
+
     // Add optional repository credentials
-    if (repositoryCredentials && repositoryCredentials.trim() !== '') {
+    if (repositoryCredentials && repositoryCredentials.trim() !== "") {
       serviceConfig.primaryContainer.repositoryCredentials = {
-        credentialsParameter: repositoryCredentials
+        credentialsParameter: repositoryCredentials,
       };
     }
-    
+
     // Add optional resource configuration
-    if (cpu && cpu.trim() !== '') {
+    if (cpu && cpu.trim() !== "") {
       serviceConfig.cpu = cpu;
     }
-    
-    if (memory && memory.trim() !== '') {
+
+    if (memory && memory.trim() !== "") {
       serviceConfig.memory = memory;
     }
-    
-    if (taskRoleArn && taskRoleArn.trim() !== '') {
+
+    if (taskRoleArn && taskRoleArn.trim() !== "") {
       serviceConfig.taskRoleArn = taskRoleArn;
     }
-    
+
     // Add optional networking configuration
-    if (subnets && subnets.trim() !== '') {
-      const subnetArray = subnets.split(',').map(s => s.trim()).filter(s => s !== '');
+    if (subnets && subnets.trim() !== "") {
+      const subnetArray = subnets
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => s !== "");
       if (subnetArray.length > 0) {
         serviceConfig.networkConfiguration = {
-          subnets: subnetArray
+          subnets: subnetArray,
         };
-        
-        if (securityGroups && securityGroups.trim() !== '') {
-          const sgArray = securityGroups.split(',').map(s => s.trim()).filter(s => s !== '');
+
+        if (securityGroups && securityGroups.trim() !== "") {
+          const sgArray = securityGroups
+            .split(",")
+            .map((s) => s.trim())
+            .filter((s) => s !== "");
           if (sgArray.length > 0) {
             serviceConfig.networkConfiguration.securityGroups = sgArray;
           }
         }
       }
     }
-    
+
     // Add service configuration
     serviceConfig.serviceName = serviceName;
-    
-    if (clusterName && clusterName !== 'default') {
+
+    if (clusterName && clusterName !== "default") {
       serviceConfig.cluster = clusterName;
     }
-    
-    if (healthCheckPath && healthCheckPath.trim() !== '') {
+
+    if (healthCheckPath && healthCheckPath.trim() !== "") {
       serviceConfig.healthCheckPath = healthCheckPath;
     }
-    
+
     // Add optional scaling configuration
-    const hasScalingConfig = (minTaskCount && minTaskCount.trim() !== '') ||
-                             (maxTaskCount && maxTaskCount.trim() !== '') ||
-                             (autoScalingMetric && autoScalingMetric.trim() !== '') ||
-                             (autoScalingTargetValue && autoScalingTargetValue.trim() !== '');
-    
+    const hasScalingConfig =
+      (minTaskCount && minTaskCount.trim() !== "") ||
+      (maxTaskCount && maxTaskCount.trim() !== "") ||
+      (autoScalingMetric && autoScalingMetric.trim() !== "") ||
+      (autoScalingTargetValue && autoScalingTargetValue.trim() !== "");
+
     if (hasScalingConfig) {
       serviceConfig.scalingTarget = {};
-      
-      if (minTaskCount && minTaskCount.trim() !== '') {
+
+      if (minTaskCount && minTaskCount.trim() !== "") {
         serviceConfig.scalingTarget.minTaskCount = parseInt(minTaskCount, 10);
       }
-      
-      if (maxTaskCount && maxTaskCount.trim() !== '') {
+
+      if (maxTaskCount && maxTaskCount.trim() !== "") {
         serviceConfig.scalingTarget.maxTaskCount = parseInt(maxTaskCount, 10);
       }
-      
-      if (autoScalingMetric && autoScalingMetric.trim() !== '') {
+
+      if (autoScalingMetric && autoScalingMetric.trim() !== "") {
         serviceConfig.scalingTarget.autoScalingMetric = autoScalingMetric;
       }
-      
-      if (autoScalingTargetValue && autoScalingTargetValue.trim() !== '') {
-        serviceConfig.scalingTarget.autoScalingTargetValue = parseFloat(autoScalingTargetValue);
+
+      if (autoScalingTargetValue && autoScalingTargetValue.trim() !== "") {
+        serviceConfig.scalingTarget.autoScalingTargetValue = parseFloat(
+          autoScalingTargetValue,
+        );
       }
     }
-    
+
+    // Parse tags if provided
+    let parsedTags = null;
+    if (tags && tags.trim() !== "") {
+      try {
+        parsedTags = JSON.parse(tags);
+        if (!Array.isArray(parsedTags)) {
+          throw new Error("Tags must be a JSON array");
+        }
+        if (parsedTags.length > 50) {
+          throw new Error("Maximum 50 tags allowed");
+        }
+        core.info(`Parsed ${parsedTags.length} tag(s)`);
+      } catch (error) {
+        throw new Error(`Invalid tags JSON: ${error.message}`);
+      }
+    }
+
     // Create or update the service
     let response;
     let deploymentStartTime;
     try {
       if (serviceExists && serviceArn) {
         // Update existing service
-        core.info('Updating Express Gateway service...');
+        core.info("Updating Express Gateway service...");
         // Capture timestamp right before making the API call
         deploymentStartTime = new Date();
         const updateCommand = new UpdateExpressGatewayServiceCommand({
           serviceArn: serviceArn,
-          ...serviceConfig
+          ...serviceConfig,
         });
         response = await ecs.send(updateCommand);
-        core.info('Service updated successfully');
+        core.info("Service updated successfully");
+
+        // Note: Tags are only applied during service creation.
+        // UpdateExpressGatewayService does not support tags parameter.
+        if (parsedTags && parsedTags.length > 0) {
+          core.warning(
+            "Tags are only applied during service creation. To update tags on an existing service, use the AWS CLI or Console.",
+          );
+        }
       } else {
-        // Create new service
-        core.info('Creating Express Gateway service...');
+        // Create new service with tags if provided
+        core.info("Creating Express Gateway service...");
         // Capture timestamp right before making the API call
         deploymentStartTime = new Date();
-        const createCommand = new CreateExpressGatewayServiceCommand(serviceConfig);
+
+        // Add tags to the create command if provided
+        const createConfig = { ...serviceConfig };
+        if (parsedTags && parsedTags.length > 0) {
+          createConfig.tags = parsedTags;
+        }
+
+        const createCommand = new CreateExpressGatewayServiceCommand(
+          createConfig,
+        );
         response = await ecs.send(createCommand);
-        core.info('Service created successfully');
+        core.info("Service created successfully");
       }
     } catch (error) {
       // Handle AWS SDK errors with helpful messages
-      if (error.name === 'AccessDeniedException') {
-        throw new Error(`Access denied: ${error.message}. Please check that the IAM roles have the necessary permissions for ECS Express Mode operations.`);
-      } else if (error.name === 'InvalidParameterException') {
-        throw new Error(`Invalid parameter: ${error.message}. Please check your input values.`);
-      } else if (error.name === 'ClusterNotFoundException') {
-        throw new Error(`Cluster not found: ${clusterName}. Please check the cluster name and region.`);
+      if (error.name === "AccessDeniedException") {
+        throw new Error(
+          `Access denied: ${error.message}. Please check that the IAM roles have the necessary permissions for ECS Express Mode operations.`,
+        );
+      } else if (error.name === "InvalidParameterException") {
+        throw new Error(
+          `Invalid parameter: ${error.message}. Please check your input values.`,
+        );
+      } else if (error.name === "ClusterNotFoundException") {
+        throw new Error(
+          `Cluster not found: ${clusterName}. Please check the cluster name and region.`,
+        );
       } else {
         throw error;
       }
     }
-    
+
     core.debug(`Service response: ${JSON.stringify(response, null, 2)}`);
-    
+
     // Get the service ARN from response
     const finalServiceArn = response?.service?.serviceArn || serviceArn;
-    
+
     // Set service ARN output
     if (finalServiceArn) {
-      core.setOutput('service-arn', finalServiceArn);
+      core.setOutput("service-arn", finalServiceArn);
       core.info(`Service ARN: ${finalServiceArn}`);
     }
-    
+
     // Wait for deployment to complete
     await waitForServiceStable(ecs, finalServiceArn, deploymentStartTime);
-    
   } catch (error) {
     core.setFailed(error.message);
     core.debug(error.stack);
@@ -331,119 +413,149 @@ async function run() {
  * 2. List service deployments to get deployment ARNs (avoids DB consistency issues)
  * 3. Wait for service status to become ACTIVE
  * 4. Wait for deployment status to become SUCCESSFUL
- * 
+ *
  * @param {ECSClient} ecs - The ECS client
  * @param {string} serviceArn - The service ARN
  * @param {Date} deploymentStartTime - Timestamp when the deployment was initiated
  */
 async function waitForServiceStable(ecs, serviceArn, deploymentStartTime) {
-  core.info('Waiting for service deployment to complete...');
+  core.info("Waiting for service deployment to complete...");
   const maxWaitMinutes = 15;
   const pollIntervalSeconds = 15;
   const maxWaitMs = maxWaitMinutes * 60 * 1000;
   const startTime = Date.now();
-  
+
   let serviceActive = false;
   let deploymentArn = null;
-  
+
   while (true) {
     // Check timeout
     if (Date.now() - startTime > maxWaitMs) {
-      core.warning(`Deployment is taking longer than ${maxWaitMinutes} minutes. The deployment will continue in the background.`);
+      core.warning(
+        `Deployment is taking longer than ${maxWaitMinutes} minutes. The deployment will continue in the background.`,
+      );
       break;
     }
-    
+
     try {
       // Step 1: Check service status using DescribeExpressGatewayService
       const describeServiceCommand = new DescribeExpressGatewayServiceCommand({
-        serviceArn: serviceArn
+        serviceArn: serviceArn,
       });
       const serviceResponse = await ecs.send(describeServiceCommand);
-      
+
       if (serviceResponse.service) {
         const service = serviceResponse.service;
         const statusCode = service.status?.statusCode;
-        
+
         // Log the actual service ARN from the response for debugging
         if (service.serviceArn && service.serviceArn !== serviceArn) {
           core.debug(`Service ARN from response: ${service.serviceArn}`);
         }
-        
+
         // Check for failure states
-        if (statusCode === 'INACTIVE' || statusCode === 'DRAINING') {
+        if (statusCode === "INACTIVE" || statusCode === "DRAINING") {
           throw new Error(`Service entered ${statusCode} state`);
         }
-        
+
         // Check if service is ACTIVE
-        if (statusCode === 'ACTIVE') {
+        if (statusCode === "ACTIVE") {
           if (!serviceActive) {
             serviceActive = true;
           }
-          
+
           // Step 2: List service deployments to get deployment ARNs
           // This follows CloudFormation's pattern to avoid DB consistency issues
           // Filter for deployments created after our action initiated the deployment
           if (!deploymentArn) {
             try {
-              core.debug(`Calling ListServiceDeployments with service ARN: ${serviceArn}, filtering for deployments after ${deploymentStartTime.toISOString()}`);
+              core.debug(
+                `Calling ListServiceDeployments with service ARN: ${serviceArn}, filtering for deployments after ${deploymentStartTime.toISOString()}`,
+              );
               const listDeploymentsCommand = new ListServiceDeploymentsCommand({
-                cluster: service.cluster || 'default',
+                cluster: service.cluster || "default",
                 service: serviceArn,
                 createdAt: {
-                  after: deploymentStartTime
-                }
+                  after: deploymentStartTime,
+                },
               });
               const listResponse = await ecs.send(listDeploymentsCommand);
-              
+
               // Log the full response for debugging
-              core.debug(`ListServiceDeployments response: ${JSON.stringify(listResponse, null, 2)}`);
-              
-              const deploymentCount = listResponse.serviceDeployments?.length || 0;
-              core.info(`Found ${deploymentCount} deployment(s) created after ${deploymentStartTime.toISOString()}`);
-              
-              if (listResponse.serviceDeployments && listResponse.serviceDeployments.length > 0) {
+              core.debug(
+                `ListServiceDeployments response: ${JSON.stringify(listResponse, null, 2)}`,
+              );
+
+              const deploymentCount =
+                listResponse.serviceDeployments?.length || 0;
+              core.info(
+                `Found ${deploymentCount} deployment(s) created after ${deploymentStartTime.toISOString()}`,
+              );
+
+              if (
+                listResponse.serviceDeployments &&
+                listResponse.serviceDeployments.length > 0
+              ) {
                 // Get the most recent deployment (first in the list)
                 const deployment = listResponse.serviceDeployments[0];
                 deploymentArn = deployment.serviceDeploymentArn;
                 core.info(`Monitoring deployment: ${deploymentArn}`);
               } else {
-                core.debug('No deployments found yet, will retry...');
+                core.debug("No deployments found yet, will retry...");
               }
             } catch (listError) {
-              core.warning(`ListServiceDeployments error: ${listError.message}. Service ARN: ${serviceArn}`);
+              core.warning(
+                `ListServiceDeployments error: ${listError.message}. Service ARN: ${serviceArn}`,
+              );
             }
           }
-          
+
           // Step 3: Check deployment status using DescribeServiceDeployments
           if (deploymentArn) {
-            const describeDeploymentCommand = new DescribeServiceDeploymentsCommand({
-              serviceDeploymentArns: [deploymentArn]
-            });
-            const deploymentResponse = await ecs.send(describeDeploymentCommand);
-            
-            if (deploymentResponse.serviceDeployments && deploymentResponse.serviceDeployments.length > 0) {
+            const describeDeploymentCommand =
+              new DescribeServiceDeploymentsCommand({
+                serviceDeploymentArns: [deploymentArn],
+              });
+            const deploymentResponse = await ecs.send(
+              describeDeploymentCommand,
+            );
+
+            if (
+              deploymentResponse.serviceDeployments &&
+              deploymentResponse.serviceDeployments.length > 0
+            ) {
               const deployment = deploymentResponse.serviceDeployments[0];
               const deploymentStatus = deployment.status;
-              
-              core.info(`Deployment ${deploymentArn} status: ${deploymentStatus}. Will re-poll in ${pollIntervalSeconds} seconds...`);
-              
+
+              core.info(
+                `Deployment ${deploymentArn} status: ${deploymentStatus}. Will re-poll in ${pollIntervalSeconds} seconds...`,
+              );
+
               // Check for deployment failure
-              if (deploymentStatus === 'FAILED' || deploymentStatus === 'STOPPED') {
-                throw new Error(`Deployment ${deploymentArn} ${deploymentStatus}`);
+              if (
+                deploymentStatus === "FAILED" ||
+                deploymentStatus === "STOPPED"
+              ) {
+                throw new Error(
+                  `Deployment ${deploymentArn} ${deploymentStatus}`,
+                );
               }
-              
+
               // Deployment is complete when status is SUCCESSFUL
-              if (deploymentStatus === 'SUCCESSFUL') {
-                core.info('Deployment completed successfully');
-                
+              if (deploymentStatus === "SUCCESSFUL") {
+                core.info("Deployment completed successfully");
+
                 // Extract endpoint from active configurations
-                if (service.activeConfigurations && 
-                    service.activeConfigurations.length > 0 &&
-                    service.activeConfigurations[0].ingressPaths &&
-                    service.activeConfigurations[0].ingressPaths.length > 0) {
-                  const endpoint = service.activeConfigurations[0].ingressPaths[0].endpoint;
+                if (
+                  service.activeConfigurations &&
+                  service.activeConfigurations.length > 0 &&
+                  service.activeConfigurations[0].ingressPaths &&
+                  service.activeConfigurations[0].ingressPaths.length > 0
+                ) {
+                  const endpoint =
+                    service.activeConfigurations[0].ingressPaths[0].endpoint;
                   if (endpoint) {
-                    core.setOutput('endpoint', endpoint);
+                    core.setOutput("endpoint", endpoint);
                     core.info(`Service endpoint: ${endpoint}`);
                   }
                 }
@@ -455,14 +567,20 @@ async function waitForServiceStable(ecs, serviceArn, deploymentStartTime) {
       }
     } catch (error) {
       // Only warn on transient errors, throw on actual failures
-      if (error.message.includes('entered') || error.message.includes('FAILED') || error.message.includes('STOPPED')) {
+      if (
+        error.message.includes("entered") ||
+        error.message.includes("FAILED") ||
+        error.message.includes("STOPPED")
+      ) {
         throw error;
       }
       core.warning(`Error checking status: ${error.message}`);
     }
-    
+
     // Wait before next poll
-    await new Promise(resolve => setTimeout(resolve, pollIntervalSeconds * 1000));
+    await new Promise((resolve) =>
+      setTimeout(resolve, pollIntervalSeconds * 1000),
+    );
   }
 }
 
